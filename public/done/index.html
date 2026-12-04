@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>You're all set</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+main{max-width:560px}
+.mark{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--ok)}
+.mark span{width:20px;height:20px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center;font-size:12px}
+.list{border:1px solid var(--line);border-radius:var(--radius);margin:20px 0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row b{font-weight:550}
+.row .s{font-size:13px;color:var(--muted)}.row .s.connected{color:var(--ok)}.row .s.waiting,.row .s.opened{color:var(--warn)}.row .s.failed{color:var(--err)}
+.empty{color:var(--muted);padding:12px 14px}
+h2{margin-top:32px}
+ol{margin:0;padding-left:20px;color:var(--muted)}li{margin:4px 0}
+.actions{margin-top:32px;padding-top:20px;border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<main>
+  <div class="mark"><span>✓</span> Setup complete</div>
+  <h1>You're all set</h1>
+  <p class="lead" id="lead">Thank you for joining. The program owner got a summary of your setup.</p>
+
+  <div class="list" id="list" hidden></div>
+
+  <h2>What happens next</h2>
+  <ol>
+    <li>The program owner reviews your connected accounts.</li>
+    <li>You get an email with your affiliate link and first steps.</li>
+    <li>You can come back at any time to connect more accounts.</li>
+  </ol>
+
+  <div class="actions">
+    <a class="btn" href="/">Go to the homepage</a>
+    <a class="btn ghost" href="/join/">Connect more accounts</a>
+  </div>
+</main>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const LABEL = { connected: "✓ Connected", waiting: "Sign-in not finished", failed: "Failed", opened: "Sign-in opened" };
+const local = ["localhost", "127.0.0.1"].includes(location.hostname);
+const preview = local ? new URLSearchParams(location.search).get("preview") : null;
+
+function show(email, connections) {
+  if (email) $("lead").textContent = `Thank you for joining, ${email}. The program owner got a summary of your setup.`;
+  $("list").hidden = false;
+  if (!connections.length) { $("list").innerHTML = `<div class="empty">You did not connect any accounts. You can connect them later.</div>`; return; }
+  $("list").replaceChildren(...connections.map((c) => {
+    const row = document.createElement("div"); row.className = "row";
+    const name = document.createElement("b"); name.textContent = c.name;
+    const s = document.createElement("span"); s.className = `s ${c.status}`; s.textContent = LABEL[c.status] || c.status;
+    row.append(name, s); return row;
+  }));
+}
+
+if (preview) {
+  show("alex@example.com", preview === "done-empty" ? [] : [
+    { name: "Gmail", status: "connected" }, { name: "Outlook", status: "waiting" }, { name: "Instagram", status: "opened" },
+  ]);
+} else {
+  const session = localStorage.getItem("join_session");
+  if (session) {
+    try {
+      const res = await fetch("/api/me", { headers: { authorization: `Bearer ${session}` } });
+      if (res.ok) { const me = await res.json(); show(me.email, me.connections); }
+    } catch {}
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>UI states · Preview</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+main{max-width:1400px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:24px;margin-top:24px}
+figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+figcaption{display:flex;justify-content:space-between;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
+figcaption a{color:var(--accent);font-size:13px}
+.frame{height:620px;overflow:hidden;position:relative}
+iframe{border:0;width:166.67%;height:166.67%;transform:scale(.6);transform-origin:0 0}
+.warn{padding:10px 14px;border:1px solid var(--line);border-radius:var(--radius);color:var(--warn)}
+</style>
+</head>
+<body>
+<main>
+  <h1>UI states</h1>
+  <p class="lead">Each frame shows one state of the pages with sample data. Preview mode sends nothing. Click "Open" to try a state at full size. The preview works only on <code>localhost</code>.</p>
+  <p class="warn" id="warn" hidden>Preview mode works only on localhost. Here the frames show the real pages.</p>
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+const STATES = [
+  ["1. Email", "/join/?preview=email"],
+  ["1b. Email: error", "/join/?preview=email-error"],
+  ["2. Code sent", "/join/?preview=code"],
+  ["2b. Code: wrong code", "/join/?preview=code-error"],
+  ["3. Apps: ready to connect", "/join/?preview=apps"],
+  ["3b. Apps: consent missing", "/join/?preview=consent-error"],
+  ["3c. Apps: in progress (connected, waiting + Open again, failed)", "/join/?preview=progress"],
+  ["3d. Apps: no FlockPoster (social off)", "/join/?preview=no-flockposter"],
+  ["3e. Apps: setup not finished (owner keys missing)", "/join/?preview=not-ready"],
+  ["4. Done (final destination)", "/done/?preview=done"],
+  ["4b. Done: no accounts connected", "/done/?preview=done-empty"],
+  ["Homepage", "/"],
+];
+document.getElementById("warn").hidden = ["localhost", "127.0.0.1"].includes(location.hostname);
+document.getElementById("grid").innerHTML = STATES.map(([name, url]) =>
+  `<figure><figcaption><b>${name}</b><a href="${url}" target="_blank">Open ↗</a></figcaption><div class="frame"><iframe src="${url}" loading="lazy" title="${name}"></iframe></div></figure>`).join("");
+</script>
+</body>
+</html>

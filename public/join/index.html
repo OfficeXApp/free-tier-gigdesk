@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Join</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+main{max-width:560px}
+.panel{border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+.field{display:flex;gap:8px;flex-wrap:wrap}
+.field input{flex:1;min-width:200px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);font:inherit}
+.field input:focus{border-color:var(--accent);outline:none}
+#code{letter-spacing:5px;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.who{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;color:var(--muted);padding-bottom:12px;border-bottom:1px solid var(--line)}
+.list{border:1px solid var(--line);border-radius:var(--radius)}
+.app{display:flex;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid var(--line)}
+.app:first-child{border-top:0}
+.app.off{color:var(--muted)}
+.app.off img{opacity:.45;filter:grayscale(1)}
+.app img{width:22px;height:22px;object-fit:contain}
+.app .name{flex:1;font-weight:550}
+.app .state{font-size:13px;color:var(--muted)}
+.app .state.connected{color:var(--ok)}
+.app .state.waiting,.app .state.opened{color:var(--warn)}
+.app .state.failed{color:var(--err)}
+.app .act{padding:5px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:#fff;font:inherit;font-size:13px;font-weight:550;cursor:pointer}
+.app .act:hover{border-color:var(--ink)}
+.app .act:disabled{opacity:.5;cursor:wait}
+.app .again{font-size:12px;color:var(--muted)}
+.app .again:hover{color:var(--accent)}
+.consent{display:flex;gap:10px;align-items:flex-start;margin:20px 0 0;font-size:13px;color:var(--muted);cursor:pointer}
+.consent input{margin-top:3px;width:16px;height:16px;accent-color:var(--accent)}
+.finish{margin-top:24px;padding-top:20px;border-top:1px solid var(--line);display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.status{min-height:22px;margin-top:12px;font-size:13px;color:var(--muted)}
+.status.error{color:var(--err)}
+.skeleton{height:45px;border-top:1px solid var(--line);background:var(--soft)}
+.skeleton:first-child{border-top:0}
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="/">← Back</a>
+  <h1>Join the program</h1>
+
+  <!-- Step 1: email -->
+  <section id="step-email" hidden>
+    <p class="lead">Type your email to start. We will send you a 6-digit code.</p>
+    <form class="panel" id="email-form">
+      <div class="field"><input id="email" type="email" autocomplete="email" placeholder="you@example.com" required maxlength="254"><button class="btn" id="email-btn">Send code</button></div>
+      <p class="status" id="email-status" role="status"></p>
+    </form>
+  </section>
+
+  <!-- Step 2: code -->
+  <section id="step-code" hidden>
+    <p class="lead">We sent a code to <b id="code-email"></b>. Type it below. The code expires in 10 minutes.</p>
+    <form class="panel" id="code-form">
+      <div class="field"><input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required><button class="btn" id="code-btn">Verify</button></div>
+      <p class="status" id="code-status" role="status"></p>
+      <button type="button" class="link" id="change-email">Use a different email</button> · <button type="button" class="link" id="resend">Send a new code</button>
+    </form>
+  </section>
+
+  <!-- Step 3: connect apps -->
+  <section id="step-apps" hidden>
+    <div class="who"><span>Signed in as <b id="who"></b></span><button class="link" id="sign-out">Sign out</button></div>
+    <p class="lead" style="margin-top:16px">Connect the accounts that you want to use in the program. Each sign-in opens in a new tab, on the official page of that app. We never see your password.</p>
+
+    <h2>Email</h2>
+    <div class="list" id="email-apps"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+    <h2>Social</h2>
+    <div class="list" id="social-apps"><div class="skeleton"></div><div class="skeleton"></div></div>
+
+    <label class="consent"><input type="checkbox" id="consent">I allow the program owner and their AI agents to use the accounts that I connect here. I can ask them to remove a connection at any time.</label>
+    <p class="status" id="apps-status" role="status"></p>
+
+    <div class="finish">
+      <button class="btn" id="finish">Finish Setup</button>
+      <span class="muted" style="font-size:13px">You can come back later to connect more.</span>
+    </div>
+  </section>
+</main>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const say = (id, text, error = false) => { $(id).textContent = text; $(id).className = `status${error ? " error" : ""}`; };
+const KEY = "join_session";
+let session = localStorage.getItem(KEY) || "";
+let email = localStorage.getItem("join_email") || "";
+let apps = [];
+let mine = [];
+
+// ---------- preview (localhost only): /join/?preview=<state> shows a state with sample data, sends nothing ----------
+const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+const PREVIEW = LOCAL ? new URLSearchParams(location.search).get("preview") : null;
+const LOGO = (slug) => `https://officex.app/api/public/logo/${slug}`;
+const SAMPLE_APPS = [
+  ["gmail", "Gmail", "email", "gmail"], ["outlook", "Outlook", "email", "outlook"], ["zohomail", "Zoho Mail", "email", "zoho_mail"],
+  ["facebook", "Facebook Page", "social", "facebook"], ["instagram", "Instagram", "social", "instagram"], ["tiktok", "TikTok", "social", "tiktok"],
+  ["x", "X (Twitter)", "social", "twitter"], ["linkedin", "LinkedIn", "social", "linkedin"],
+].map(([id, name, group, logo]) => ({ id, name, group, logo: LOGO(logo), enabled: true, reason: "" }));
+const SAMPLE = {
+  progress: [
+    { app: "gmail", name: "Gmail", status: "connected" }, { app: "outlook", name: "Outlook", status: "waiting" },
+    { app: "instagram", name: "Instagram", status: "opened" }, { app: "zohomail", name: "Zoho Mail", status: "failed" },
+  ],
+};
+function mock(path, body) {
+  const off = (reason) => SAMPLE_APPS.map((a) => ({ ...a, enabled: false, reason }));
+  const noFlock = SAMPLE_APPS.map((a) => (["facebook", "instagram", "tiktok", "x"].includes(a.id) ? { ...a, enabled: false, reason: "Not available yet" } : a));
+  if (path === "/api/auth/start") return { sent: true, dev_code: "123456" };
+  if (path === "/api/auth/verify") { if (body.code !== "123456") throw new Error("The code is not correct. 4 tries left. (Preview: use 123456)"); return { session: "preview", email }; }
+  if (path === "/api/options") {
+    if (PREVIEW === "not-ready") return { ready: false, message: "Setup is not finished. The page owner must add the OfficeX key.", apps: off("Not available") };
+    return { ready: true, message: "", apps: PREVIEW === "no-flockposter" ? noFlock : SAMPLE_APPS };
+  }
+  if (path === "/api/me") return { email, connections: mine };
+  if (path === "/api/finish") return { redirect: "/done/?preview=done" };
+  throw new Error("Preview mode: nothing is sent.");
+}
+
+async function api(path, { method = "GET", body } = {}) {
+  if (PREVIEW) { await new Promise((r) => setTimeout(r, 300)); return mock(path, body); }
+  const res = await fetch(path, {
+    method,
+    headers: { "content-type": "application/json", ...(session ? { authorization: `Bearer ${session}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && session) { signOut(); throw new Error(data.message || "Sign in again."); }
+  if (!res.ok) throw new Error(data.message || "Something went wrong. Try again.");
+  return data;
+}
+
+function show(step) { for (const s of ["email", "code", "apps"]) $(`step-${s}`).hidden = s !== step; }
+function busy(btn, on, text) { btn.disabled = on; if (text) btn.textContent = text; }
+
+function signOut() {
+  session = ""; localStorage.removeItem(KEY);
+  show("email"); $("email").value = email; $("email").focus();
+}
+
+// ---------- step 1 + 2 ----------
+
+async function sendCode(btn, statusId) {
+  const old = btn.textContent;
+  busy(btn, true, "Sending…");
+  try {
+    const out = await api("/api/auth/start", { method: "POST", body: { email } });
+    $("code-email").textContent = email;
+    show("code"); $("code").value = ""; $("code").focus();
+    say("code-status", out.dev_code ? `Local test mode (no Resend key): your code is ${out.dev_code}` : "Code sent. Check your inbox and your spam folder.");
+  } catch (e) { say(statusId, e.message, true); }
+  busy(btn, false, old);
+}
+
+$("email-form").onsubmit = (e) => {
+  e.preventDefault();
+  email = $("email").value.trim().toLowerCase();
+  if (!PREVIEW) localStorage.setItem("join_email", email);
+  sendCode($("email-btn"), "email-status");
+};
+$("resend").onclick = () => sendCode($("resend"), "code-status");
+$("change-email").onclick = () => { show("email"); $("email").focus(); };
+$("code").oninput = () => { $("code").value = $("code").value.replace(/\D/g, ""); if ($("code").value.length === 6) $("code-form").requestSubmit(); };
+
+$("code-form").onsubmit = async (e) => {
+  e.preventDefault();
+  busy($("code-btn"), true, "Checking…");
+  try {
+    const out = await api("/api/auth/verify", { method: "POST", body: { email, code: $("code").value } });
+    session = out.session; if (!PREVIEW) localStorage.setItem(KEY, session);
+    await openApps();
+  } catch (err) { say("code-status", err.message, true); $("code").select(); }
+  busy($("code-btn"), false, "Verify");
+};
+
+// ---------- step 3 ----------
+
+const LABEL = { connected: "Connected", waiting: "Waiting for sign-in", opened: "Sign-in opened", failed: "Failed" };
+
+function render() {
+  const last = new Map(mine.map((c) => [c.app, c])); // the last try for each app
+  for (const group of ["email", "social"]) {
+    $(`${group}-apps`).replaceChildren(...apps.filter((a) => a.group === group).map((app) => {
+      const row = document.createElement("div");
+      row.className = `app${app.enabled ? "" : " off"}`;
+      const img = document.createElement("img"); img.src = app.logo; img.alt = ""; img.onerror = () => img.remove();
+      const name = document.createElement("span"); name.className = "name"; name.textContent = app.name;
+      row.append(img, name);
+      const status = last.get(app.id)?.status;
+      const state = document.createElement("span");
+      state.className = `state ${status || ""}`;
+      if (!app.enabled) { state.textContent = app.reason; row.append(state); return row; }
+      if (status) { state.textContent = status === "connected" ? `✓ ${LABEL[status]}` : LABEL[status]; row.append(state); }
+      if (status === "waiting" || status === "opened") {
+        // Subtle: for a user who lost or closed the sign-in tab.
+        const again = document.createElement("button");
+        again.type = "button"; again.className = "link again"; again.textContent = "Open again";
+        again.title = "Open the sign-in page again";
+        again.onclick = () => connect(app, again);
+        row.append(again);
+      } else if (status !== "connected") {
+        const act = document.createElement("button");
+        act.type = "button"; act.className = "act"; act.textContent = status === "failed" ? "Try again" : "Connect";
+        act.onclick = () => connect(app, act);
+        row.append(act);
+      }
+      return row;
+    }));
+  }
+}
+
+async function refresh() {
+  if (!session || $("step-apps").hidden) return;
+  try { mine = (await api("/api/me")).connections; render(); } catch {}
+}
+
+async function openApps() {
+  show("apps");
+  $("who").textContent = email;
+  try {
+    const [opts, me] = await Promise.all([api("/api/options"), api("/api/me")]);
+    apps = opts.apps; mine = me.connections; email = me.email; $("who").textContent = email;
+    render();
+    if (opts.message) say("apps-status", opts.message, true);
+  } catch (e) { say("apps-status", e.message, true); }
+}
+
+async function connect(app, btn) {
+  if (!$("consent").checked) { say("apps-status", "Tick the box below the buttons to agree first.", true); $("consent").focus(); return; }
+  if (PREVIEW) {
+    mine = [...mine.filter((c) => c.app !== app.id), { app: app.id, name: app.name, status: "waiting" }]; render();
+    say("apps-status", `Preview: a real page opens the ${app.name} sign-in in a new tab. Click "Open again" to test a retry. It shows as connected in 4 seconds.`);
+    clearTimeout(window[`t_${app.id}`]);
+    window[`t_${app.id}`] = setTimeout(() => { mine = mine.map((c) => (c.app === app.id ? { ...c, status: "connected" } : c)); render(); }, 4000);
+    return;
+  }
+  // Open the tab now (inside the click) so the browser does not block it.
+  const tab = window.open("about:blank", "_blank");
+  if (tab) tab.opener = null;
+  if (btn) btn.disabled = true;
+  say("apps-status", `Opening ${app.name}…`);
+  try {
+    const { url } = await api("/api/connect", { method: "POST", body: { app: app.id, consent: true } });
+    if (tab) { tab.location.href = url; say("apps-status", `Finish the ${app.name} sign-in in the new tab, then come back here. Lost the tab? Click "Open again".`); }
+    else location.assign(url);
+    await refresh();
+  } catch (e) { tab?.close(); say("apps-status", e.message, true); if (btn) btn.disabled = false; }
+}
+
+// When the user comes back from the sign-in tab, show the new status.
+window.addEventListener("focus", refresh);
+$("sign-out").onclick = signOut;
+
+$("finish").onclick = async () => {
+  busy($("finish"), true, "Finishing…");
+  try {
+    const { redirect } = await api("/api/finish", { method: "POST" });
+    location.assign(redirect || "/");
+  } catch (e) { say("apps-status", e.message, true); busy($("finish"), false, "Finish Setup"); }
+};
+
+// ---------- start ----------
+
+if (PREVIEW) startPreview(PREVIEW);
+else if (session) openApps();
+else { show("email"); $("email").value = email; }
+
+async function startPreview(state) {
+  session = "preview"; email = "alex@example.com";
+  document.title = `Preview: ${state}`;
+  if (state === "email") { session = ""; email = ""; show("email"); return; }
+  if (state === "email-error") { session = ""; show("email"); $("email").value = email; say("email-status", "Too many codes for this email. Try again in one hour.", true); return; }
+  if (state === "code" || state === "code-error") {
+    $("code-email").textContent = email; show("code");
+    if (state === "code-error") { $("code").value = "482913"; say("code-status", "The code is not correct. 4 tries left.", true); }
+    else say("code-status", "Code sent. Check your inbox and your spam folder. (Preview: the code is 123456)");
+    return;
+  }
+  if (state === "progress") mine = SAMPLE.progress;
+  await openApps();
+  if (state === "consent-error") say("apps-status", "Tick the box below the buttons to agree first.", true);
+  if (state === "progress") $("consent").checked = true;
+}
+</script>
+</body>
+</html>

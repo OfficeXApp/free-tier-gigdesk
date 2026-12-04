@@ -1,0 +1,21 @@
+{
+  "name": "free-tier-gigdesk",
+  "private": true,
+  "type": "module",
+  "description": "An affiliate join page on Netlify: email + OTP sign-in (Resend), connect apps into the owner's OfficeX account, summary email to the admin.",
+  "scripts": {
+    "dev": "netlify dev --offline",
+    "deploy": "netlify deploy --prod",
+    "secret": "node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\""
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.12"
+  },
+  "devDependencies": {
+    "netlify-cli": "^27.22.0"
+  },
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  }
+}
