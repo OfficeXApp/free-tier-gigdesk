@@ -9,7 +9,8 @@ import { getStore } from "@netlify/blobs";
 
 export const env = (name, fallback = "") => (process.env[name] || fallback).trim();
 export const OFFICEX = () => env("OFFICEX_BASE_URL", "https://officex.app").replace(/\/+$/, "");
-export const SITE_NAME = () => env("SITE_NAME", "Affiliate Program");
+// PROGRAM_NAME, not SITE_NAME: Netlify reserves SITE_NAME (it is the site's slug) and refuses to set it.
+export const SITE_NAME = () => env("PROGRAM_NAME", "Affiliate Program");
 const SECRET = () => {
   const s = env("SESSION_SECRET");
   if (s.length < 32) throw new HttpError(503, "not_ready", "Setup is not finished: SESSION_SECRET is missing.");

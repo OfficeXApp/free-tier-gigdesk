@@ -97,7 +97,7 @@ App ids: `gmail`, `outlook`, `zohomail`, `facebook`, `instagram`, `tiktok`, `x`,
 | `OFFICEX_BASE_URL` | Default `https://officex.app` | |
 | `FINISH_REDIRECT_URL` | Where Finish Setup goes. Default `/done/` | Any URL |
 | `HOMEPAGE_REDIRECT_URL` | Optional: send `/` to your main site | Any URL |
-| `SITE_NAME` | The name in emails | |
+| `PROGRAM_NAME` | The name in emails (not `SITE_NAME`: Netlify reserves it) | |
 | `MAX_CONNECTIONS_PER_USER` | Optional, default 8 | |
 
 3. For the social buttons, connect FlockPoster (with your flockposter.com API key) in your OfficeX account.

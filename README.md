@@ -50,7 +50,7 @@ npm run dev             # http://localhost:8888/join/
 | `OFFICEX_BASE_URL` | no | Default `https://officex.app` |
 | `FINISH_REDIRECT_URL` | no | Where Finish Setup goes. Default `/done/` |
 | `HOMEPAGE_REDIRECT_URL` | no | Send `/` to your main website |
-| `SITE_NAME` | no | The name in emails |
+| `PROGRAM_NAME` | no | The name in emails. (Not `SITE_NAME`: Netlify reserves that name.) |
 | `MAX_CONNECTIONS_PER_USER` | no | Default 8. Protects your OfficeX credits |
 
 ## Deploy to Netlify
